@@ -3906,6 +3906,22 @@
             return `<div style="font-size:0.8rem;line-height:1.3;">${moodBlocks.join('')}</div>`;
         }
 
+        // Exercise cell for Complete History: type, plus routine description
+        // and body notes (soreness, issues) shown inline when present.
+        function formatExerciseCell(entry) {
+            const hasRoutine = entry.routine && entry.routine.trim();
+            const hasBody = entry.body && entry.body.trim();
+            if (!entry.exercise && !hasRoutine && !hasBody) return '<span style="color:var(--secondary);">—</span>';
+            let html = `<div style="font-weight:600;margin-bottom:0.25rem;">${entry.exercise || '—'}</div>`;
+            if (hasRoutine) {
+                html += `<div style="font-size:0.8rem;margin-bottom:0.25rem;"><span style="color:var(--secondary);font-weight:600;">Routine:</span> ${entry.routine}</div>`;
+            }
+            if (hasBody) {
+                html += `<div style="font-size:0.8rem;"><span style="color:var(--secondary);font-weight:600;">Body:</span> ${entry.body}</div>`;
+            }
+            return html;
+        }
+
         async function loadCompleteHistory() {
             const container = document.getElementById('completeHistory');
             container.innerHTML = '<p style="text-align:center;color:var(--secondary);padding:2rem;">Loading...</p>';
@@ -3936,10 +3952,10 @@
             let tableHtml = `<table class="history-table history-complete-desktop" style="table-layout:fixed;width:100%;">
                 <colgroup>
                     <col style="width:5%">
-                    <col style="width:25%">
+                    <col style="width:24%">
+                    <col style="width:18%">
                     <col style="width:5%">
-                    <col style="width:5%">
-                    <col style="width:46%">
+                    <col style="width:34%">
                     <col style="width:3%">
                     <col style="width:3%">
                     <col style="width:4%">
@@ -3966,7 +3982,7 @@
                     tableHtml += `<tr onclick="editEntry('${entry.date}')" style="cursor:pointer;vertical-align:top;">
                         <td style="white-space:nowrap;font-weight:600;font-size:0.8rem;">${formatHistoryDate(entry.date)}</td>
                         <td>${formatMoodAndNotes(entry, notesByDate[entry.date])}</td>
-                        <td style="font-size:0.85rem;">${entry.exercise || '—'}</td>
+                        <td style="font-size:0.85rem;">${formatExerciseCell(entry)}</td>
                         <td style="font-size:0.85rem;white-space:nowrap;">${fasting}</td>
                         <td style="font-size:0.85rem;word-break:break-word;">${entry.diet || '—'}</td>
                         <td style="text-align:center;font-size:0.85rem;">${entry.alcohol > 0 ? entry.alcohol : '—'}</td>
@@ -3994,6 +4010,8 @@
                     cardsHtml += `<div onclick="editEntry('${entry.date}')" style="background:white;border-radius:2px;padding:1.25rem;box-shadow:0 1px 3px 0 rgb(0 0 0/0.1);cursor:pointer;">
                         ${mrow('Date', `<strong>${formatHistoryDate(entry.date)}</strong>`)}
                         ${mrow('Exercise', entry.exercise || '—')}
+                        ${entry.routine && entry.routine.trim() ? mrow('Routine', entry.routine) : ''}
+                        ${entry.body && entry.body.trim() ? mrow('Body Notes', entry.body) : ''}
                         ${mrow('Fasting', fasting)}
                         ${mrow('Diet', entry.diet || '—')}
                         ${entry.nicotine > 0 ? mrow('🚬 Nicotine', entry.nicotine) : ''}
