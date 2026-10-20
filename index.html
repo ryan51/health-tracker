@@ -4668,7 +4668,7 @@
                                 ${workout.notes ? `<div class="weights-exercise-notes">${workout.notes}</div>` : ''}
                             </div>
                             <div class="weights-exercise-actions">
-                                <button onclick="editWorkout('${workout.id}', '${(workout.workoutName || '').replace(/'/g, "\\'")}', '${workout.exercise.replace(/'/g, "\\'")}', ${workout.sets}, ${workout.reps}, ${workout.weight}, '${(workout.notes || '').replace(/'/g, "\\'")}', '${workout.date}')" 
+                                <button onclick="editWorkoutById('${workout.id}')"
                                         class="weights-btn-edit">
                                     Edit
                                 </button>
@@ -4872,6 +4872,14 @@
         // Edit workout - populate form with existing data
         let editingWorkoutId = null;
         
+        // Looks the workout up by ID so notes (newlines, quotes, etc.) never
+        // have to be squeezed into an inline onclick string.
+        function editWorkoutById(workoutId) {
+            const w = allWorkouts.find(x => x.id === workoutId);
+            if (!w) { alert('Workout not found. Try refreshing.'); return; }
+            editWorkout(w.id, w.workoutName || '', w.exercise, w.sets, w.reps, w.weight, w.notes || '', w.date);
+        }
+
         function editWorkout(workoutId, workoutName, exercise, sets, reps, weight, notes, date) {
             editingWorkoutId = workoutId;
             
