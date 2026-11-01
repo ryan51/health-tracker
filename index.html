@@ -4529,71 +4529,80 @@
             }
         }
 
-        function downloadCSV() {
-            let csv = 'Date,Concerta,Effexor,C,Omega-3,ZMA,Creatine,NO2,Probiotic,L/Z,D3/K,Melatonin,M-Blue,Potassium,Boost,Multi,BCAA,Adrenal,MSM,Weight,Diet,Start eating,End eating,Fasting,Fast,Water,Protein,Carbs,Alcohol,Cheat meal,Cheat dessert,Body,Routine,Exercise,Duration,Stretch,Meditate,Headache,Lightheaded,Agitated,Depressed,Stomach,Sinuses,Notes,Apple TV+,Netflix,Paramount,Amazon,YT,YT TV,Nicotine\n';
-            
-            healthData.forEach(entry => {
+        async function downloadCSV() {
+            // Quote EVERY cell so commas/quotes/newlines in text never shift columns
+            const q = (v) => {
+                if (v === null || v === undefined) return '""';
+                return '"' + String(v).replace(/"/g, '""') + '"';
+            };
+            const bool = (v) => v ? 'TRUE' : 'FALSE';
+            // "7/10 @ 2:15:03 PM - note" per log, joined with " | "
+            const fmtLogs = (arr) => Array.isArray(arr)
+                ? arr.map(l => `${l.level}/10${l.time ? ' @ ' + l.time : ''}${l.note ? ' - ' + l.note : ''}`).join(' | ')
+                : '';
+            const maxLevel = (arr) => (Array.isArray(arr) && arr.length)
+                ? Math.max(...arr.map(l => Number(l.level) || 0)) : '';
+
+            // Pull Quick Notes so they appear next to the matching day
+            const notesByDate = {};
+            try {
+                const snap = await quickNotesCollection.get();
+                snap.forEach(doc => {
+                    const n = doc.data();
+                    const d = n.date || (n.createdAt && n.createdAt.toDate ? localDateStr(n.createdAt.toDate()) : '');
+                    if (!d) return;
+                    const tags = [...(n.tags || []), ...(n.freeformTags || [])].join(', ');
+                    (notesByDate[d] = notesByDate[d] || []).push(`${tags ? '[' + tags + '] ' : ''}${n.text || ''}`);
+                });
+            } catch (err) {
+                console.error('CSV: could not load quick notes', err);
+                alert('Could not load Quick Notes for the export: ' + err.message + '\nThe CSV will be downloaded without them.');
+            }
+
+            const headers = ['Date','Concerta','Effexor','C','Omega-3','ZMA','Creatine','NO2','Probiotic','L/Z','D3/K','Melatonin','M-Blue','Potassium','Boost','Multi','BCAA','Adrenal','MSM','Weight','Diet','Start eating','End eating','Fasting','Fast','Water','Protein','Carbs','Alcohol','Cheat meal','Cheat dessert','Body','Routine','Exercise','Duration','Stretch','Meditate','Headache','Lightheaded','Stomach','Sinuses','Rate Day',
+                'Energy Max','Energy Logs','Agitation Max','Agitation Logs','Anxiety Max','Anxiety Logs','Depression Max','Depression Logs',
+                'Quick Notes','Old Agitated','Old Depressed','Old Notes',
+                'Apple TV+','Netflix','Paramount','Amazon','YT','YT TV','Nicotine'];
+
+            // Union of daily-entry dates and quick-note-only dates
+            const byDate = {};
+            healthData.forEach(e => { byDate[e.date] = e; });
+            Object.keys(notesByDate).forEach(d => { if (!byDate[d]) byDate[d] = { date: d }; });
+            const dates = Object.keys(byDate).sort().reverse();
+
+            let csv = headers.map(q).join(',') + '\n';
+            dates.forEach(d => {
+                const entry = byDate[d];
                 const row = [
                     entry.date,
-                    entry.concerta ? 'TRUE' : 'FALSE',
-                    entry.effexor ? 'TRUE' : 'FALSE',
-                    entry.c ? 'TRUE' : 'FALSE',
-                    entry.omega3 ? 'TRUE' : 'FALSE',
-                    entry.zma ? 'TRUE' : 'FALSE',
-                    entry.creatine ? 'TRUE' : 'FALSE',
-                    entry.no2 ? 'TRUE' : 'FALSE',
-                    entry.probiotic ? 'TRUE' : 'FALSE',
-                    entry.lz ? 'TRUE' : 'FALSE',
-                    entry.d3k ? 'TRUE' : 'FALSE',
-                    entry.melatonin ? 'TRUE' : 'FALSE',
-                    entry.mblue ? 'TRUE' : 'FALSE',
-                    entry.potassium ? 'TRUE' : 'FALSE',
-                    entry.boost ? 'TRUE' : 'FALSE',
-                    entry.multi ? 'TRUE' : 'FALSE',
-                    entry.bcaa ? 'TRUE' : 'FALSE',
-                    entry.adrenal ? 'TRUE' : 'FALSE',
-                    entry.msm ? 'TRUE' : 'FALSE',
-                    entry.weight || '',
-                    entry.diet || '',
-                    entry.startEating || '',
-                    entry.endEating || '',
-                    entry.fasting || '',
-                    entry.fast ? 'TRUE' : 'FALSE',
-                    entry.water || '',
-                    entry.protein || '',
-                    entry.carbs || '',
-                    entry.alcohol || '',
-                    entry.cheatMeal ? 'TRUE' : 'FALSE',
-                    entry.cheatDessert ? 'TRUE' : 'FALSE',
-                    `"${(entry.body || '').replace(/"/g, '""')}"`,
-                    `"${(entry.routine || '').replace(/"/g, '""')}"`,
-                    entry.exercise || '',
-                    entry.duration || '',
-                    entry.stretch ? 'TRUE' : 'FALSE',
-                    entry.meditate ? 'TRUE' : 'FALSE',
-                    entry.headache || 0,
-                    entry.lightheaded || 0,
-                    entry.agitated || 0,
-                    entry.depressed || 0,
-                    entry.stomach || 0,
-                    entry.sinuses || 0,
-                    `"${(entry.notes || '').replace(/"/g, '""')}"`,
-                    entry.appleTv || '',
-                    entry.netflix || '',
-                    entry.paramount || '',
-                    entry.amazon || '',
-                    entry.youtube || '',
-                    entry.youtubeTv || '',
-                    entry.nicotine || ''
+                    bool(entry.concerta), bool(entry.effexor), bool(entry.c), bool(entry.omega3), bool(entry.zma),
+                    bool(entry.creatine), bool(entry.no2), bool(entry.probiotic), bool(entry.lz), bool(entry.d3k),
+                    bool(entry.melatonin), bool(entry.mblue), bool(entry.potassium), bool(entry.boost),
+                    bool(entry.multi), bool(entry.bcaa), bool(entry.adrenal), bool(entry.msm),
+                    entry.weight || '', entry.diet || '', entry.startEating || '', entry.endEating || '',
+                    entry.fasting || '', bool(entry.fast), entry.water || '', entry.protein || '',
+                    bool(entry.carbs), entry.alcohol || '', bool(entry.cheatMeal), bool(entry.cheatDessert),
+                    entry.body || '', entry.routine || '', entry.exercise || '', entry.duration || '',
+                    bool(entry.stretch), bool(entry.meditate),
+                    entry.headache || 0, entry.lightheaded || 0, entry.stomach || 0, entry.sinuses || 0,
+                    entry.rateDay || '',
+                    maxLevel(entry.energy), fmtLogs(entry.energy),
+                    maxLevel(entry.agitation), fmtLogs(entry.agitation),
+                    maxLevel(entry.anxiety), fmtLogs(entry.anxiety),
+                    maxLevel(entry.depression), fmtLogs(entry.depression),
+                    (notesByDate[d] || []).join(' | '),
+                    entry.agitated || '', entry.depressed || '', entry.notes || '',
+                    entry.appleTv || '', entry.netflix || '', entry.paramount || '', entry.amazon || '',
+                    entry.youtube || '', entry.youtubeTv || '', entry.nicotine || ''
                 ];
-                csv += row.join(',') + '\n';
+                csv += row.map(q).join(',') + '\n';
             });
 
-            const blob = new Blob([csv], {type: 'text/csv'});
+            const blob = new Blob(['﻿' + csv], {type: 'text/csv;charset=utf-8'});
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `health-data-${new Date().toISOString().split('T')[0]}.csv`;
+            a.download = `health-data-${localDateStr(new Date())}.csv`;
             a.click();
             URL.revokeObjectURL(url);
         }
