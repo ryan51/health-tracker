@@ -1523,7 +1523,11 @@
                 <input type="date" id="historyEndDate" style="padding: 0.5rem; border: 2px solid #4285f4; border-radius: 2px; font-size: 1rem;">
                 <button onclick="filterHistory()" style="padding: 0.5rem 1.25rem; background: #4285f4; color: white; border: none; border-radius: 2px; font-weight: 600; cursor: pointer;">Filter</button>
                 <button onclick="clearHistoryFilter()" style="padding: 0.5rem 1.25rem; background: var(--secondary); color: white; border: none; border-radius: 2px; font-weight: 600; cursor: pointer;">Show All</button>
-                <button onclick="downloadCSV()" class="success" style="margin-left: auto;">⬇️ Download CSV</button>
+                <div style="margin-left: auto; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button onclick="exportJournalLastDays(7)" style="padding: 0.5rem 1.25rem; background: #6366f1; color: white; border: none; border-radius: 2px; font-weight: 600; cursor: pointer;">📓 Last 7 Days</button>
+                    <button onclick="exportJournalMarkdown()" style="padding: 0.5rem 1.25rem; background: #6366f1; color: white; border: none; border-radius: 2px; font-weight: 600; cursor: pointer;">📓 Export Range</button>
+                    <button onclick="downloadCSV()" class="success">⬇️ Download CSV</button>
+                </div>
             </div>
             
             <div id="completeHistory"></div>
@@ -4367,6 +4371,164 @@
         }
 
         // CSV Export
+        // ============================================
+        // JOURNAL EXPORT (Markdown)
+        // One section per day, oldest to newest: mood logs with notes, quick
+        // notes, exercise + weights, diet, supplements, sleep, ailments, etc.
+        // Uses the From/To pickers on Settings > History.
+        // ============================================
+        function localDateStr(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function exportJournalLastDays(days) {
+            const end = new Date();
+            const start = new Date();
+            start.setDate(end.getDate() - (days - 1));
+            document.getElementById('historyStartDate').value = localDateStr(start);
+            document.getElementById('historyEndDate').value = localDateStr(end);
+            loadCompleteHistory();
+            exportJournalMarkdown();
+        }
+
+        async function exportJournalMarkdown() {
+            const startVal = document.getElementById('historyStartDate').value;
+            const endVal = document.getElementById('historyEndDate').value;
+            const inRange = d => d && (!startVal || d >= startVal) && (!endVal || d <= endVal);
+
+            try {
+                // Quick notes + workouts, fetched fresh so the export is complete
+                const [notesSnap, workoutsSnap] = await Promise.all([
+                    quickNotesCollection.get(),
+                    db.collection('workouts').get()
+                ]);
+                const notesByDate = {};
+                notesSnap.forEach(doc => {
+                    const n = doc.data();
+                    if (!inRange(n.date)) return;
+                    (notesByDate[n.date] = notesByDate[n.date] || []).push(n);
+                });
+                const workoutsByDate = {};
+                workoutsSnap.forEach(doc => {
+                    const w = doc.data();
+                    if (!inRange(w.date)) return;
+                    (workoutsByDate[w.date] = workoutsByDate[w.date] || []).push(w);
+                });
+                const entriesByDate = {};
+                healthData.forEach(e => { if (inRange(e.date)) entriesByDate[e.date] = e; });
+
+                const dates = Array.from(new Set([
+                    ...Object.keys(entriesByDate), ...Object.keys(notesByDate), ...Object.keys(workoutsByDate)
+                ])).sort();
+
+                if (dates.length === 0) {
+                    alert('Nothing to export for that date range.');
+                    return;
+                }
+
+                const supps = [
+                    ['concerta', 'Concerta'], ['vitaminC', 'Vitamin C'], ['zinc', 'Zinc'], ['omega3', 'Omega-3'],
+                    ['d3k', 'Synergy-K'], ['boost', 'Boost'], ['no2', 'Nitric Oxide Ultra'], ['creatine', 'Creatine'],
+                    ['magnesium', 'Magnesium'], ['zma', 'ZMA'], ['probiotic', 'Probiotic'], ['lz', 'L/Z'],
+                    ['melatonin', 'Melatonin'], ['mblue', 'M-Blue'], ['potassium', 'Potassium']
+                ];
+                const moodTypes = [['energy', 'Energy'], ['agitation', 'Agitation'], ['anxiety', 'Anxiety'], ['depression', 'Depression']];
+                const ailments = [['headache', 'Headache'], ['lightheaded', 'Lightheaded'], ['stomach', 'Stomach'], ['sinuses', 'Sinuses']];
+                const media = [['appleTv', 'Apple TV+'], ['netflix', 'Netflix'], ['paramount', 'Paramount+'], ['amazon', 'Amazon Prime'], ['youtube', 'YouTube'], ['youtubeTv', 'YouTube TV']];
+                const clean = s => String(s).replace(/\r?\n/g, ' ').trim();
+
+                let md = `# Health Journal Export\n\n`;
+                md += `Range: ${startVal || 'start'} to ${endVal || 'today'}  \n`;
+                md += `Exported: ${localDateStr(new Date())}  \n`;
+                md += `Days: ${dates.length}\n`;
+
+                dates.forEach(date => {
+                    const e = entriesByDate[date] || {};
+                    const [y, m, d] = date.split('-').map(Number);
+                    const dayName = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long' });
+                    md += `\n---\n\n## ${date} (${dayName})\n`;
+                    if (e.rateDay > 0) md += `\n**Day rating:** ${e.rateDay}/10\n`;
+
+                    // Mood / energy logs with notes
+                    const moodLines = [];
+                    moodTypes.forEach(([key, label]) => {
+                        (e[key] || []).forEach(l => {
+                            moodLines.push(`- ${l.time || ''} ${label}: ${l.level}/10${l.note && l.note.trim() ? ` — ${clean(l.note)}` : ''}`.replace('-  ', '- '));
+                        });
+                    });
+                    if (moodLines.length) md += `\n### Mood & Energy\n${moodLines.join('\n')}\n`;
+
+                    // Quick notes
+                    const notes = (notesByDate[date] || []).slice().sort((a, b) => {
+                        const ta = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+                        const tb = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+                        return ta - tb;
+                    });
+                    if (notes.length) {
+                        md += `\n### Notes\n`;
+                        notes.forEach(n => {
+                            const time = (n.source !== 'migrated' && n.createdAt && n.createdAt.toDate)
+                                ? n.createdAt.toDate().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+                            const tags = [...(n.tags || []), ...(n.freeformTags || []).map(t => '#' + t)];
+                            md += `- ${time ? time + ' ' : ''}${tags.length ? '[' + tags.join(', ') + '] ' : ''}${clean(n.text)}\n`;
+                        });
+                    }
+
+                    // Exercise + weights
+                    const exLines = [];
+                    if (e.exercise) exLines.push(`Type: ${e.exercise}${e.duration ? ` (${e.duration} min)` : ''}`);
+                    if (e.routine && e.routine.trim()) exLines.push(`Routine: ${clean(e.routine)}`);
+                    if (e.body && e.body.trim()) exLines.push(`Body notes: ${clean(e.body)}`);
+                    if (e.stretch) exLines.push('Stretched');
+                    if (e.meditate) exLines.push('Meditated');
+                    (workoutsByDate[date] || []).forEach(w => {
+                        exLines.push(`${w.workoutName ? w.workoutName + ' — ' : ''}${w.exercise}: ${w.sets}x${w.reps} @ ${w.weight} lbs${w.notes && w.notes.trim() ? ` (${clean(w.notes)})` : ''}`);
+                    });
+                    if (exLines.length) md += `\n### Exercise\n${exLines.map(l => '- ' + l).join('\n')}\n`;
+
+                    // Diet
+                    const dietLines = [];
+                    if (e.weight) dietLines.push(`Weight: ${e.weight}`);
+                    if (e.diet && e.diet.trim()) dietLines.push(`Food: ${clean(e.diet)}`);
+                    if (e.startEating || e.endEating) dietLines.push(`Eating window: ${e.startEating || '?'}–${e.endEating || '?'}${e.fasting ? ` (fasting ${e.fasting})` : ''}`);
+                    if (e.water > 0) dietLines.push(`Water: ${e.water} oz`);
+                    if (e.protein > 0) dietLines.push(`Protein: ${e.protein} g`);
+                    if (e.carbs) dietLines.push('Carbs under 50g');
+                    if (e.alcohol > 0) dietLines.push(`Alcohol: ${e.alcohol}/10`);
+                    if (e.nicotine > 0) dietLines.push(`Nicotine: ${e.nicotine}/6`);
+                    if (e.cheatMeal) dietLines.push('Cheat meal');
+                    if (e.cheatDessert) dietLines.push('Cheat dessert');
+                    if (dietLines.length) md += `\n### Diet\n${dietLines.map(l => '- ' + l).join('\n')}\n`;
+
+                    // Sleep
+                    if (e.wakeUp || e.goToSleep) md += `\n### Sleep\n- Wake up: ${e.wakeUp || '—'}\n- Go to sleep: ${e.goToSleep || '—'}\n`;
+
+                    // Supplements
+                    const taken = supps.filter(([k]) => e[k]).map(([, l]) => l);
+                    if (taken.length) md += `\n### Meds & Supplements\n- ${taken.join(', ')}\n`;
+
+                    // Ailments (only non-zero)
+                    const ail = ailments.filter(([k]) => e[k] > 0).map(([k, l]) => `${l}: ${e[k]}/10`);
+                    if (ail.length) md += `\n### Ailments\n- ${ail.join(', ')}\n`;
+
+                    // Media (only non-zero)
+                    const med = media.filter(([k]) => e[k] > 0).map(([k, l]) => `${l}: ${e[k]}h`);
+                    if (med.length) md += `\n### Media\n- ${med.join(', ')}\n`;
+                });
+
+                const blob = new Blob([md], { type: 'text/markdown' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `journal-export-${dates[0]}_to_${dates[dates.length - 1]}.md`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error('Journal export error:', error);
+                alert('Export failed: ' + error.message);
+            }
+        }
+
         function downloadCSV() {
             let csv = 'Date,Concerta,Effexor,C,Omega-3,ZMA,Creatine,NO2,Probiotic,L/Z,D3/K,Melatonin,M-Blue,Potassium,Boost,Multi,BCAA,Adrenal,MSM,Weight,Diet,Start eating,End eating,Fasting,Fast,Water,Protein,Carbs,Alcohol,Cheat meal,Cheat dessert,Body,Routine,Exercise,Duration,Stretch,Meditate,Headache,Lightheaded,Agitated,Depressed,Stomach,Sinuses,Notes,Apple TV+,Netflix,Paramount,Amazon,YT,YT TV,Nicotine\n';
             
