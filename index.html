@@ -1443,6 +1443,40 @@
             </div>
         </div>
 
+        <!-- Mood log edit modal (energy / agitation / anxiety / depression) -->
+        <div id="logEditModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; overflow-y: auto; padding: 1rem;">
+            <div style="max-width: 440px; margin: 8vh auto 0; background: white; border-radius: 12px; padding: 1.5rem; box-sizing: border-box;">
+                <h2 id="logEditTitle" style="margin: 0 0 1rem;">Edit log</h2>
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Date</label>
+                <input type="date" id="logEditDate" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; margin-bottom:1rem; box-sizing:border-box;">
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Time</label>
+                <input type="text" id="logEditTime" placeholder="e.g. 2:15:00 PM" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; margin-bottom:1rem; box-sizing:border-box;">
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Level (0-10)</label>
+                <input type="number" id="logEditLevel" min="0" max="10" step="1" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; margin-bottom:1rem; box-sizing:border-box;">
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Note</label>
+                <textarea id="logEditNote" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; min-height:80px; margin-bottom:1.25rem; box-sizing:border-box; font-family:inherit;"></textarea>
+                <div style="display:flex; gap:0.75rem;">
+                    <button onclick="saveLogEdit()" style="flex:1; padding:0.85rem; background: var(--primary); color:white; border:none; border-radius:8px; font-weight:600; cursor:pointer;">💾 Save</button>
+                    <button onclick="closeLogEdit()" style="flex:1; padding:0.85rem; background:#6c757d; color:white; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick note edit modal -->
+        <div id="noteEditModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; overflow-y: auto; padding: 1rem;">
+            <div style="max-width: 520px; margin: 8vh auto 0; background: white; border-radius: 12px; padding: 1.5rem; box-sizing: border-box;">
+                <h2 style="margin: 0 0 1rem;">Edit note</h2>
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Date</label>
+                <input type="date" id="noteEditDate" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; margin-bottom:1rem; box-sizing:border-box;">
+                <label style="display:block; font-weight:600; margin-bottom:0.35rem;">Note</label>
+                <textarea id="noteEditText" style="width:100%; padding:0.65rem; border:1px solid var(--border); border-radius:8px; font-size:1rem; min-height:140px; margin-bottom:1.25rem; box-sizing:border-box; font-family:inherit;"></textarea>
+                <div style="display:flex; gap:0.75rem;">
+                    <button onclick="saveNoteEdit()" style="flex:1; padding:0.85rem; background: var(--primary); color:white; border:none; border-radius:8px; font-weight:600; cursor:pointer;">💾 Save</button>
+                    <button onclick="closeNoteEdit()" style="flex:1; padding:0.85rem; background:#6c757d; color:white; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Cancel</button>
+                </div>
+            </div>
+        </div>
+
         <div id="editWorkoutModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; overflow-y: auto; padding: 1rem;">
             <div style="max-width: 800px; margin: 0 auto; background: white; border-radius: 12px; padding: 1.5rem; position: relative; min-height: 100%; box-sizing: border-box;">
                 <button onclick="closeEditWorkoutModal()" style="position: absolute; top: 1rem; right: 1rem; background: transparent; border: none; font-size: 1.5rem; cursor: pointer; color: var(--secondary);">✕</button>
@@ -1455,6 +1489,12 @@
                     <button onclick="closeEditWorkoutModal()" style="flex: 1; padding: 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; background: #6c757d; color: white; border: none;">Cancel</button>
                 </div>
                 
+                <!-- Workout Date -->
+                <div style="margin-bottom: 1rem; padding: 1.5rem; background: var(--surface); border-radius: 8px;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.5rem;">Date</label>
+                    <input type="date" id="editWorkoutDateInput" style="padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;">
+                </div>
+
                 <!-- Workout Name -->
                 <div style="margin-bottom: 2rem; padding: 1.5rem; background: var(--surface); border-radius: 8px;">
                     <label style="display: block; font-weight: 600; margin-bottom: 0.5rem;">Workout Name</label>
@@ -1771,11 +1811,14 @@
                     html += `<div style="background: white; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem;">
                         <div style="display:flex; justify-content: space-between; align-items: start; gap: 1rem;">
                             <div style="flex:1;">
-                                <div style="font-size: 0.75rem; color: var(--secondary); margin-bottom: 0.4rem;">${time}</div>
+                                <div style="font-size: 0.75rem; color: var(--secondary); margin-bottom: 0.4rem;">${note.date ? '<strong>' + note.date + '</strong> · ' : ''}${time}</div>
                                 <div style="margin-bottom: 0.5rem; white-space: pre-wrap;">${note.text}</div>
                                 <div>${allTags}${freeform}</div>
                             </div>
-                            <button onclick="deleteQuickNote('${note.id}')" style="background: var(--danger); color: white; border: none; border-radius: 4px; padding: 0.35rem 0.7rem; font-size: 0.75rem; cursor: pointer;">Delete</button>
+                            <div style="display:flex; gap:0.4rem;">
+                                <button onclick="openNoteEdit('${note.id}')" style="background: var(--primary); color: white; border: none; border-radius: 4px; padding: 0.35rem 0.7rem; font-size: 0.75rem; cursor: pointer;">Edit</button>
+                                <button onclick="deleteQuickNote('${note.id}')" style="background: var(--danger); color: white; border: none; border-radius: 4px; padding: 0.35rem 0.7rem; font-size: 0.75rem; cursor: pointer;">Delete</button>
+                            </div>
                         </div>
                     </div>`;
                 });
@@ -1784,6 +1827,142 @@
             } catch (error) {
                 console.error('Error loading quick notes:', error);
                 container.innerHTML = '<p style="color: var(--danger);">Error loading notes.</p>';
+            }
+        }
+
+
+        // ============================================
+        // EDIT MOOD LOGS (date / time / level / note) + QUICK NOTES
+        // Logs are found by Firestore doc id, so duplicate-date docs can't
+        // cause the wrong one to be edited or deleted.
+        // ============================================
+        const MOOD_LABELS = { energy: 'Energy', agitation: 'Agitation', anxiety: 'Anxiety', depression: 'Depression' };
+        let logEditCtx = null;
+
+        function refreshMoodViews() {
+            const calls = ['loadEnergyLogsForDate', 'loadEnergyHistory', 'loadAgitationLogsForDate', 'loadAgitationHistory',
+                           'loadAnxietyLogsForDate', 'loadAnxietyHistory', 'loadDepressionLogsForDate', 'loadDepressionHistory'];
+            calls.forEach(name => {
+                try { if (typeof window[name] === 'function') window[name](); } catch (e) { /* view not on screen */ }
+            });
+        }
+
+        function openLogEdit(type, docId, index) {
+            const entry = healthData.find(e => e.id === docId);
+            const log = entry && entry[type] && entry[type][index];
+            if (!log) { alert('Log not found. Try refreshing.'); return; }
+            logEditCtx = { type, docId, index };
+            document.getElementById('logEditTitle').textContent = 'Edit ' + MOOD_LABELS[type].toLowerCase() + ' log';
+            document.getElementById('logEditDate').value = entry.date;
+            document.getElementById('logEditTime').value = log.time || '';
+            document.getElementById('logEditLevel').value = log.level;
+            document.getElementById('logEditNote').value = log.note || '';
+            document.getElementById('logEditModal').style.display = 'block';
+        }
+
+        function closeLogEdit() {
+            document.getElementById('logEditModal').style.display = 'none';
+            logEditCtx = null;
+        }
+
+        async function saveLogEdit() {
+            if (!logEditCtx) return;
+            const { type, docId, index } = logEditCtx;
+            const src = healthData.find(e => e.id === docId);
+            if (!src || !src[type] || !src[type][index]) { alert('Log not found. Try refreshing.'); return; }
+
+            const newDate = document.getElementById('logEditDate').value;
+            const level = parseInt(document.getElementById('logEditLevel').value, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) { alert('Please pick a date.'); return; }
+            if (isNaN(level) || level < 0 || level > 10) { alert('Level must be between 0 and 10.'); return; }
+
+            const updated = {
+                time: document.getElementById('logEditTime').value.trim(),
+                level,
+                note: document.getElementById('logEditNote').value.trim()
+            };
+
+            try {
+                updateSyncStatus('syncing', 'Saving...');
+                const srcArr = [...src[type]];
+
+                if (newDate === src.date) {
+                    srcArr[index] = updated;
+                    await healthCollection.doc(src.id).update({ [type]: srcArr });
+                } else {
+                    // Add to the target day first, then remove from the source, so a failure never loses the log
+                    const target = healthData.find(e => e.date === newDate && e.id && e.id !== src.id);
+                    if (target) {
+                        await healthCollection.doc(target.id).update({ [type]: [...(target[type] || []), updated] });
+                    } else {
+                        await healthCollection.add({
+                            date: newDate,
+                            [type]: [updated],
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }
+                    srcArr.splice(index, 1);
+                    await healthCollection.doc(src.id).update({ [type]: srcArr });
+                }
+
+                await loadDataFromFirebase();
+                closeLogEdit();
+                refreshMoodViews();
+                updateSyncStatus('', 'Synced');
+            } catch (error) {
+                console.error('Error saving log edit:', error);
+                updateSyncStatus('offline', 'Save error');
+                alert('Error saving: ' + error.message);
+            }
+        }
+
+        async function deleteMoodLog(type, docId, index) {
+            if (!confirm('Delete this ' + MOOD_LABELS[type].toLowerCase() + ' log?')) return;
+            const entry = healthData.find(e => e.id === docId);
+            if (!entry || !entry[type]) { alert('Log not found. Try refreshing.'); return; }
+            try {
+                const arr = [...entry[type]];
+                arr.splice(index, 1);
+                await healthCollection.doc(entry.id).update({ [type]: arr });
+                await loadDataFromFirebase();
+                refreshMoodViews();
+            } catch (error) {
+                console.error('Error deleting log:', error);
+                alert('Error deleting: ' + error.message);
+            }
+        }
+
+        let noteEditId = null;
+
+        function openNoteEdit(noteId) {
+            const note = quickNotesCache.find(n => n.id === noteId);
+            if (!note) { alert('Note not found. Try refreshing.'); return; }
+            noteEditId = noteId;
+            let d = note.date || '';
+            if (!d && note.createdAt && note.createdAt.toDate) d = localDateStr(note.createdAt.toDate());
+            document.getElementById('noteEditDate').value = d;
+            document.getElementById('noteEditText').value = note.text || '';
+            document.getElementById('noteEditModal').style.display = 'block';
+        }
+
+        function closeNoteEdit() {
+            document.getElementById('noteEditModal').style.display = 'none';
+            noteEditId = null;
+        }
+
+        async function saveNoteEdit() {
+            if (!noteEditId) return;
+            const date = document.getElementById('noteEditDate').value;
+            const text = document.getElementById('noteEditText').value.trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Please pick a date.'); return; }
+            if (!text) { alert('Note can\'t be empty.'); return; }
+            try {
+                await quickNotesCollection.doc(noteEditId).update({ date, text });
+                closeNoteEdit();
+                loadQuickNotesHistory();
+            } catch (error) {
+                console.error('Error saving note:', error);
+                alert('Error saving note: ' + error.message);
             }
         }
 
@@ -2493,11 +2672,11 @@
                             <span style="color: var(--primary); font-weight: 600; font-size: 1.1rem;">Energy: ${e.level}/10</span>
                         </div>
                         <div>
-                            <button onclick="editEnergyLog('${selectedEnergyDate}', ${index}, '${e.time}', ${e.level})" 
+                            <button onclick="openLogEdit('energy','${entry.id}',${index})" 
                                     style="background: var(--primary); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; margin-right: 0.5rem;">
                                 Edit
                             </button>
-                            <button onclick="deleteEnergyLogByDate('${selectedEnergyDate}', ${index})" 
+                            <button onclick="deleteMoodLog('energy','${entry.id}',${index})" 
                                     style="background: var(--danger); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem;">
                                 Delete
                             </button>
@@ -2744,11 +2923,11 @@
                             ${e.note ? `<div style="font-size: 0.9rem; color: var(--secondary); margin-top: 0.5rem;">${e.note}</div>` : ''}
                         </div>
                         <div>
-                            <button onclick="editAgitationLog('${selectedAgitationDate}', ${index}, '${e.time}', ${e.level}, '${(e.note || '').replace(/'/g, "\\'")}')" 
+                            <button onclick="openLogEdit('agitation','${entry.id}',${index})" 
                                     style="background: var(--primary); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; margin-right: 0.5rem;">
                                 Edit
                             </button>
-                            <button onclick="deleteAgitationLogByDate('${selectedAgitationDate}', ${index})" 
+                            <button onclick="deleteMoodLog('agitation','${entry.id}',${index})" 
                                     style="background: var(--danger); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem;">
                                 Delete
                             </button>
@@ -2798,6 +2977,7 @@
                     entry.agitation.forEach((log, index) => {
                         allLogs.push({
                             date: entry.date,
+                            docId: entry.id,
                             index: index,
                             time: log.time,
                             level: log.level,
@@ -2818,11 +2998,11 @@
                     <td style="font-weight: 600; color: #f59e0b;">${log.level}/10</td>
                     <td>${log.note}</td>
                     <td>
-                        <button onclick="editAgitationLog('${log.date}', ${log.index}, '${log.time}', ${log.level}, '${log.note.replace(/'/g, "\\'")}')" 
+                        <button onclick="openLogEdit('agitation','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--primary); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem; margin-right: 0.25rem;">
                             Edit
                         </button>
-                        <button onclick="deleteAgitationLog('${log.date}', ${log.index})" 
+                        <button onclick="deleteMoodLog('agitation','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--danger); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem;">
                             Delete
                         </button>
@@ -3022,11 +3202,11 @@
                             ${e.note ? `<div style="font-size: 0.9rem; color: var(--secondary); margin-top: 0.5rem;">${e.note}</div>` : ''}
                         </div>
                         <div>
-                            <button onclick="editAnxietyLog('${selectedAnxietyDate}', ${index}, '${e.time}', ${e.level}, '${(e.note || '').replace(/'/g, "\\'")}')" 
+                            <button onclick="openLogEdit('anxiety','${entry.id}',${index})" 
                                     style="background: var(--primary); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; margin-right: 0.5rem;">
                                 Edit
                             </button>
-                            <button onclick="deleteAnxietyLogByDate('${selectedAnxietyDate}', ${index})" 
+                            <button onclick="deleteMoodLog('anxiety','${entry.id}',${index})" 
                                     style="background: var(--danger); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem;">
                                 Delete
                             </button>
@@ -3076,6 +3256,7 @@
                     entry.anxiety.forEach((log, index) => {
                         allLogs.push({
                             date: entry.date,
+                            docId: entry.id,
                             index: index,
                             time: log.time,
                             level: log.level,
@@ -3096,11 +3277,11 @@
                     <td style="font-weight: 600; color: #8b5cf6;">${log.level}/10</td>
                     <td>${log.note}</td>
                     <td>
-                        <button onclick="editAnxietyLog('${log.date}', ${log.index}, '${log.time}', ${log.level}, '${log.note.replace(/'/g, "\\'")}')" 
+                        <button onclick="openLogEdit('anxiety','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--primary); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem; margin-right: 0.25rem;">
                             Edit
                         </button>
-                        <button onclick="deleteAnxietyLog('${log.date}', ${log.index})" 
+                        <button onclick="deleteMoodLog('anxiety','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--danger); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem;">
                             Delete
                         </button>
@@ -3257,6 +3438,10 @@
                             <span style="font-weight: 600; color: #6366f1; margin-left: 1rem;">Level: ${log.level}/10</span>
                             ${log.note ? `<div style="font-size: 0.875rem; color: var(--secondary); margin-top: 0.5rem;">${log.note}</div>` : ''}
                         </div>
+                        <div>
+                            <button onclick="openLogEdit('depression','${entry.id}',${index})" style="background: var(--primary); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; margin-right: 0.5rem;">Edit</button>
+                            <button onclick="deleteMoodLog('depression','${entry.id}',${index})" style="background: var(--danger); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem;">Delete</button>
+                        </div>
                     </div>
                 </div>`;
             });
@@ -3310,6 +3495,7 @@
                     entry.depression.forEach((log, index) => {
                         allLogs.push({
                             date: entry.date,
+                            docId: entry.id,
                             index: index,
                             time: log.time,
                             level: log.level,
@@ -3328,11 +3514,11 @@
                     <td style="font-weight: 600; color: #6366f1;">${log.level}/10</td>
                     <td>${log.note}</td>
                     <td>
-                        <button onclick="editDepressionLog('${log.date}', ${log.index}, '${log.time}', ${log.level}, '${log.note.replace(/'/g, "\\'")}')" 
+                        <button onclick="openLogEdit('depression','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--primary); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem; margin-right: 0.25rem;">
                             Edit
                         </button>
-                        <button onclick="deleteDepressionLog('${log.date}', ${log.index})" 
+                        <button onclick="deleteMoodLog('depression','${log.docId}',${log.index})" 
                                 style="padding: 0.25rem 0.75rem; background: var(--danger); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem;">
                             Delete
                         </button>
@@ -3420,6 +3606,8 @@
             
             // Set the date in the modal
             document.getElementById('editWorkoutDate').textContent = date;
+            const wDateInput = document.getElementById('editWorkoutDateInput');
+            if (wDateInput) wDateInput.value = date;
             
             // Build the exercise list
             const container = document.getElementById('editWorkoutExercises');
@@ -3487,6 +3675,7 @@
             
             // Get workout name
             const workoutName = document.getElementById('editWorkoutName')?.value || '';
+            const newWorkoutDate = document.getElementById('editWorkoutDateInput')?.value || currentEditWorkoutDate;
             
             // Update each workout in Firebase
             try {
@@ -3508,7 +3697,8 @@
                             reps: parseInt(reps) || 0,
                             weight: parseFloat(weight) || 0,
                             notes: notes || '',
-                            workoutName: workoutName
+                            workoutName: workoutName,
+                            date: newWorkoutDate
                         });
                     }
                 }
@@ -3831,8 +4021,8 @@
                 if (entry.energy && entry.energy.length > 0) {
                     html += `<div style="margin-bottom: 2rem; padding: 1rem; background: var(--surface); border-radius: 2px;">
                         <h3 style="margin-bottom: 1rem;">${formatHistoryDate(entry.date)}</h3>`;
-                    entry.energy.forEach(e => {
-                        html += `<div style="display: flex; justify-content: space-between; padding: 0.5rem; background: white; border-radius: 6px; margin-bottom: 0.5rem;"><span>${e.time}</span><span style="font-weight: 600; color: var(--primary);">Energy: ${e.level}/10</span></div>`;
+                    entry.energy.forEach((e, i) => {
+                        html += `<div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem; background: white; border-radius: 6px; margin-bottom: 0.5rem;"><div style="flex:1;"><span>${e.time}</span><span style="font-weight: 600; color: var(--primary); margin-left: 1rem;">Energy: ${e.level}/10</span>${e.note ? `<div style="font-size: 0.85rem; color: var(--secondary); margin-top: 0.25rem;">${e.note}</div>` : ''}</div><div><button onclick="openLogEdit('energy','${entry.id}',${i})" style="padding: 0.25rem 0.75rem; background: var(--primary); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem; margin-right: 0.25rem;">Edit</button><button onclick="deleteMoodLog('energy','${entry.id}',${i})" style="padding: 0.25rem 0.75rem; background: var(--danger); color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 0.875rem;">Delete</button></div></div>`;
                     });
                     html += `</div>`;
                 }
